@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <header class="top-bar">
+            <div class="brand">
+                <span class="brand-icon" aria-hidden="true">&#128279;</span>
+                <h1>Shortly</h1>
+            </div>
+            <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="Toggle dark or light theme">
+                <span id="themeIcon">&#9790;</span>
+                <span id="themeLabel">Dark</span>
+            </button>
+        </header>
+
+        <main class="container">
+            <section class="card">
+                <h2>Shorten a Long URL</h2>
+                <p class="subtitle">Create fast, trackable short links with optional custom aliases and expiration.</p>
+
+                <form id="shortenForm" novalidate>
+                    <div class="form-group">
+                        <label for="originalUrl">Destination URL <span class="required">*</span></label>
+                        <input
+                            type="url"
+                            id="originalUrl"
+                            name="originalUrl"
+                            placeholder="https://example.com/very/long/path?with=params"
+                            maxlength="2048"
+                            required
+                        >
+                        <small class="field-error" id="urlError"></small>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="customAlias">Custom Alias <span class="optional">(optional)</span></label>
+                            <input
+                                type="text"
+                                id="customAlias"
+                                name="customAlias"
+                                placeholder="my-link-2026"
+                                minlength="4"
+                                maxlength="20"
+                                pattern="[a-zA-Z0-9-]{4,20}"
+                            >
+                            <small class="hint">4-20 chars: letters, numbers, hyphens</small>
+                            <small class="field-error" id="aliasError"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expiryMode">Expiration <span class="optional">(optional)</span></label>
+                            <select id="expiryMode" name="expiryMode">
+                                <option value="none">Never expires</option>
+                                <option value="days">Expires in (days)</option>
+                                <option value="datetime">Specific date &amp; time</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group hidden" id="expiryDaysGroup">
+                        <label for="expiryDays">Expire after (days)</label>
+                        <input type="number" id="expiryDays" min="1" max="3650" placeholder="e.g. 7">
+                        <small class="field-error" id="expiryDaysError"></small>
+                    </div>
+
+                    <div class="form-group hidden" id="expiryDatetimeGroup">
+                        <label for="expiresAt">Expiration Date &amp; Time</label>
+                        <input type="datetime-local" id="expiresAt">
+                        <small class="field-error" id="expiresAtError"></small>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="btn btn-primary btn-full">
+                        <span id="submitSpinner" class="spinner hidden" aria-hidden="true"></span>
+                        <span id="submitText">Shorten URL</span>
+                    </button>
+                </form>
+
+                <div id="alertBox" class="alert hidden" role="status" aria-live="polite"></div>
+
+                <div id="resultCard" class="result-box hidden">
+                    <div class="result-info">
+                        <span class="result-label">Your Short Link</span>
+                        <a id="shortUrlLink" href="#" target="_blank" rel="noopener noreferrer" class="short-url-link"></a>
+                        <span id="reusedBadge" class="badge badge-info hidden">Existing link reused</span>
+                    </div>
+                    <button type="button" id="copyBtn" class="btn btn-secondary">Copy</button>
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="table-header">
+                    <h2>Recent Links</h2>
+                    <button type="button" id="refreshBtn" class="btn btn-ghost btn-sm">Refresh</button>
+                </div>
+
+                <div id="tableLoading" class="loading-state hidden">Loading links...</div>
+                <div id="emptyState" class="empty-state hidden">No shortened links yet. Create one above!</div>
+
+                <div class="table-responsive" id="tableWrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Short URL</th>
+                                <th>Original URL</th>
+                                <th>Clicks</th>
+                                <th>Created</th>
+                                <th>Expires</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="linksTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" id="paginationControls">
+                    <button type="button" id="prevPageBtn" class="btn btn-ghost btn-sm" disabled>Previous</button>
+                    <span id="pageInfo" class="page-info">Page 1 of 1</span>
+                    <button type="button" id="nextPageBtn" class="btn btn-ghost btn-sm" disabled>Next</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="statsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modalTitle">Link Statistics</h3>
+                <button type="button" id="closeModalBtn" class="btn btn-ghost btn-sm" aria-label="Close modal">&times;</button>
+            </div>
+            <div id="modalBody" class="modal-body">
+                <p class="loading-state">Loading statistics...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
