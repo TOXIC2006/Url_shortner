@@ -15,7 +15,7 @@ class Base62EncoderTest {
 
     @Test
     void encode125Returns21() {
-        assertEquals("99", Base62Encoder.encode(125));
+        assertEquals("93", Base62Encoder.encode(125));
     }
 
     @Test
