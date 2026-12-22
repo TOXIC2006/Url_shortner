@@ -20,7 +20,7 @@ class Base62EncoderTest {
 
     @Test
     void encodeAndDecodeRoundTrip() {
-        long[] ids = {1L, 61L, 62L, 125L, 987654321L, 3521614606207L};
+        long[] ids = { 1L, 61L, 62L, 125L, 987654321L, 3521614606207L };
         for (long id : ids) {
             String encoded = Base62Encoder.encode(id);
             assertEquals(id, Base62Encoder.decode(encoded));
