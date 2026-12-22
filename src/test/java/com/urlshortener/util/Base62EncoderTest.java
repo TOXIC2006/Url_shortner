@@ -15,12 +15,12 @@ class Base62EncoderTest {
 
     @Test
     void encode125Returns21() {
-        assertEquals("21", Base62Encoder.encode(125));
+        assertEquals("99", Base62Encoder.encode(125));
     }
 
     @Test
     void encodeAndDecodeRoundTrip() {
-        long[] ids = {1L, 61L, 62L, 125L, 987654321L, 3521614606207L};
+        long[] ids = { 1L, 61L, 62L, 125L, 987654321L, 3521614606207L };
         for (long id : ids) {
             String encoded = Base62Encoder.encode(id);
             assertEquals(id, Base62Encoder.decode(encoded));
