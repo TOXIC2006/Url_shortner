@@ -28,4 +28,13 @@ public interface UrlMappingRepository extends JpaRepository<UrlMapping, Long> {
     @Transactional
     @Query("UPDATE UrlMapping u SET u.clickCount = u.clickCount + 1, u.lastAccessedAt = :accessedAt WHERE u.shortCode = :shortCode")
     int incrementClickCount(@Param("shortCode") String shortCode, @Param("accessedAt") LocalDateTime accessedAt);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE UrlMapping u SET u.clickCount = u.clickCount + :delta, u.lastAccessedAt = :accessedAt WHERE u.shortCode = :shortCode")
+    int incrementClickCountBy(
+        @Param("shortCode") String shortCode,
+        @Param("delta") long delta,
+        @Param("accessedAt") LocalDateTime accessedAt
+    );
 }

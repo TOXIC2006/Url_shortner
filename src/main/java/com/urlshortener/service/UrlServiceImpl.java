@@ -1,6 +1,5 @@
 package com.urlshortener.service;
 
-import com.github.benmanes.caffeine.cache.Cache;
 import com.urlshortener.dto.PagedUrlResponse;
 import com.urlshortener.dto.ShortenRequest;
 import com.urlshortener.dto.ShortenResponse;
@@ -34,20 +33,20 @@ public class UrlServiceImpl implements UrlService {
     private static final int MAX_COLLISION_RETRIES = 10;
 
     private final UrlMappingRepository repository;
-    private final Cache<String, CachedUrl> urlCache;
-    private final ClickTrackingService clickTrackingService;
+    private final TieredUrlCache urlCache;
+    private final ClickTracker clickTracker;
     private final UrlValidator urlValidator;
     private final String baseUrl;
 
     public UrlServiceImpl(
             UrlMappingRepository repository,
-            Cache<String, CachedUrl> urlCache,
-            ClickTrackingService clickTrackingService,
+            TieredUrlCache urlCache,
+            ClickTracker clickTracker,
             UrlValidator urlValidator,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.repository = repository;
         this.urlCache = urlCache;
-        this.clickTrackingService = clickTrackingService;
+        this.clickTracker = clickTracker;
         this.urlValidator = urlValidator;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
@@ -97,13 +96,13 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional(readOnly = true)
     public String resolveUrl(String shortCode) {
-        CachedUrl cached = urlCache.getIfPresent(shortCode);
+        CachedUrl cached = urlCache.get(shortCode);
         if (cached != null) {
             if (cached.isExpired()) {
                 urlCache.invalidate(shortCode);
                 throw new UrlExpiredException("Short link '" + shortCode + "' has expired");
             }
-            clickTrackingService.recordClick(shortCode);
+            clickTracker.recordClick(shortCode);
             return cached.originalUrl();
         }
 
@@ -115,7 +114,7 @@ public class UrlServiceImpl implements UrlService {
         }
 
         urlCache.put(shortCode, new CachedUrl(mapping.getOriginalUrl(), mapping.getExpiresAt()));
-        clickTrackingService.recordClick(shortCode);
+        clickTracker.recordClick(shortCode);
         return mapping.getOriginalUrl();
     }
 
