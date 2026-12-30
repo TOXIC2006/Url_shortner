@@ -1,0 +1,49 @@
+steps:
+  # 1. Run all unit & @WebMvcTest tests + generate JaCoCo coverage
+  - name: 'maven:3.9.9-eclipse-temurin-17'
+    entrypoint: mvn
+    args: ['test', '-B']
+
+  # 2. Build Docker image tagged with Git commit SHA
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/url-shortener-repo/url-shortener:$SHORT_SHA', '.']
+
+  # 3. Trivy CVE security scan (blocks fixable HIGH/CRITICAL vulnerabilities)
+  - name: 'aquasec/trivy:0.58.0'
+    args:
+      - 'image'
+      - '--severity'
+      - 'CRITICAL,HIGH'
+      - '--ignore-unfixed'
+      - '--exit-code'
+      - '1'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/url-shortener-repo/url-shortener:$SHORT_SHA'
+
+  # 4. Push verified image to Google Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/url-shortener-repo/url-shortener:$SHORT_SHA']
+
+  # 5. Deploy to Cloud Run with Direct VPC Egress ($0) + Secret Manager
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'url-shortener'
+      - '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/url-shortener-repo/url-shortener:$SHORT_SHA'
+      - '--region=${_REGION}'
+      - '--allow-unauthenticated'
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--min-instances=0'
+      - '--max-instances=5'
+      - '--network=default'
+      - '--subnet=default'
+      - '--vpc-egress=private-ranges-only'
+      - '--set-env-vars=SPRING_PROFILES_ACTIVE=prod,APP_REDIS_ENABLED=true,DB_USERNAME=root,DB_URL=jdbc:mysql://${_VM_IP}:3306/url_shortener?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC,REDIS_HOST=${_VM_IP},REDIS_PORT=6379,APP_BASE_URL=${_APP_BASE_URL}'
+      - '--set-secrets=DB_PASSWORD=url-db-pass:latest,REDIS_PASSWORD=url-redis-pass:latest'
+
+substitutions:
+  _REGION: us-central1
+  _VM_IP: '10.128.0.2'
+  _APP_BASE_URL: 'https://YOUR_CLOUD_RUN_URL'

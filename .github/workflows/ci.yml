@@ -1,4 +1,4 @@
-name: CI - Build, Test & Docker
+name: CI - Build, Test, Scan & Docker
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Run tests
+      - name: Run tests with JaCoCo coverage
         run: mvn test -B
 
       - name: Upload test reports
@@ -36,6 +36,20 @@ jobs:
           name: test-reports
           path: target/surefire-reports/
           retention-days: 7
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+          retention-days: 7
+
+      - name: SonarCloud analysis (runs when SONAR_TOKEN secret is set)
+        if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: mvn sonar:sonar -Dsonar.organization=toxic2006 -Dsonar.projectKey=TOXIC2006_Url_shortner -B
 
   docker-build:
     needs: test
@@ -50,3 +64,11 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t url-shortener:${{ github.sha }} .
+
+      - name: Scan Docker image with Trivy (CVE gate)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: url-shortener:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
