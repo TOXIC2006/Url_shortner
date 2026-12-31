@@ -66,7 +66,7 @@ jobs:
         run: docker build -t url-shortener:${{ github.sha }} .
 
       - name: Scan Docker image with Trivy (CVE gate)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: url-shortener:${{ github.sha }}
           severity: CRITICAL,HIGH
