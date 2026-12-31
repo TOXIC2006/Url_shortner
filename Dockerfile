@@ -10,7 +10,8 @@ RUN mvn clean package -DskipTests -B
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
-RUN apk add --no-cache wget && \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache wget && \
     addgroup -S appgroup && \
     adduser -S appuser -G appgroup
 
