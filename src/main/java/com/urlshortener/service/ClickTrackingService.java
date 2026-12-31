@@ -3,6 +3,7 @@ package com.urlshortener.service;
 import com.urlshortener.repository.UrlMappingRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -11,10 +12,12 @@ import java.time.LocalDateTime;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ClickTrackingService {
+@ConditionalOnProperty(name = "app.redis.enabled", havingValue = "false", matchIfMissing = true)
+public class ClickTrackingService implements ClickTracker {
 
     private final UrlMappingRepository repository;
 
+    @Override
     @Async("clickTrackingExecutor")
     public void recordClick(String shortCode) {
         try {

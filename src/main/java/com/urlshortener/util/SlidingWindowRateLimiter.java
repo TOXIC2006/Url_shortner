@@ -1,6 +1,7 @@
 package com.urlshortener.util;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -11,7 +12,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
-public class SlidingWindowRateLimiter {
+@ConditionalOnProperty(name = "app.redis.enabled", havingValue = "false", matchIfMissing = true)
+public class SlidingWindowRateLimiter implements RateLimiter {
 
     private final ConcurrentHashMap<String, Deque<Long>> requestLogs = new ConcurrentHashMap<>();
     private final int maxRequests;
@@ -24,6 +26,7 @@ public class SlidingWindowRateLimiter {
         this.windowMillis = windowSeconds * 1000L;
     }
 
+    @Override
     public boolean isAllowed(String clientIp) {
         long now = System.currentTimeMillis();
         Deque<Long> timestamps = requestLogs.computeIfAbsent(clientIp, k -> new ArrayDeque<>());
@@ -37,6 +40,7 @@ public class SlidingWindowRateLimiter {
         }
     }
 
+    @Override
     public long getRetryAfterSeconds(String clientIp) {
         long now = System.currentTimeMillis();
         Deque<Long> timestamps = requestLogs.get(clientIp);

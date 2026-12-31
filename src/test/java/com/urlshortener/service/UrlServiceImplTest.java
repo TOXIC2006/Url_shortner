@@ -1,5 +1,7 @@
 package com.urlshortener.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.urlshortener.dto.PagedUrlResponse;
@@ -18,8 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,18 +48,23 @@ class UrlServiceImplTest {
     private UrlMappingRepository repository;
 
     @Mock
-    private ClickTrackingService clickTrackingService;
+    private ClickTracker clickTracker;
 
-    private Cache<String, CachedUrl> cache;
+    private Cache<String, CachedUrl> l1Cache;
+    private TieredUrlCache tieredUrlCache;
     private UrlServiceImpl urlService;
 
     @BeforeEach
+    @SuppressWarnings("unchecked")
     void setUp() {
-        cache = Caffeine.newBuilder().maximumSize(100).build();
+        l1Cache = Caffeine.newBuilder().maximumSize(100).build();
+        ObjectProvider<StringRedisTemplate> emptyProvider = mock(ObjectProvider.class);
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        tieredUrlCache = new TieredUrlCache(l1Cache, emptyProvider, mapper, false, 60);
         urlService = new UrlServiceImpl(
             repository,
-            cache,
-            clickTrackingService,
+            tieredUrlCache,
+            clickTracker,
             new UrlValidator(),
             "http://localhost:8080"
         );
@@ -82,7 +92,7 @@ class UrlServiceImplTest {
         assertTrue(response.getShortCode().matches("^[0-9A-Za-z]{5}$"));
         assertEquals("http://localhost:8080/" + response.getShortCode(), response.getShortUrl());
         assertFalse(response.isReused());
-        assertNotNull(cache.getIfPresent(response.getShortCode()));
+        assertNotNull(l1Cache.getIfPresent(response.getShortCode()));
     }
 
     @Test
@@ -120,13 +130,13 @@ class UrlServiceImplTest {
 
     @Test
     void resolveUrlUsesCacheHitWithoutHittingDatabase() {
-        cache.put("hot1", new CachedUrl("https://example.com/hot", null));
+        tieredUrlCache.put("hot1", new CachedUrl("https://example.com/hot", null));
 
         String resolved = urlService.resolveUrl("hot1");
 
         assertEquals("https://example.com/hot", resolved);
         verify(repository, never()).findByShortCode(any());
-        verify(clickTrackingService).recordClick("hot1");
+        verify(clickTracker).recordClick("hot1");
     }
 
     @Test
@@ -154,7 +164,7 @@ class UrlServiceImplTest {
             .build();
 
         when(repository.findByShortCode("stat1")).thenReturn(Optional.of(mapping));
-        cache.put("stat1", new CachedUrl("https://example.com/stat", null));
+        tieredUrlCache.put("stat1", new CachedUrl("https://example.com/stat", null));
 
         UrlStatsResponse stats = urlService.getStats("stat1");
         assertEquals(12L, stats.getClickCount());
@@ -162,7 +172,7 @@ class UrlServiceImplTest {
 
         urlService.deleteUrl("stat1");
         verify(repository).delete(mapping);
-        assertNull(cache.getIfPresent("stat1"));
+        assertNull(l1Cache.getIfPresent("stat1"));
     }
 
     @Test

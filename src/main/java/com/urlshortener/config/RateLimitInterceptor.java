@@ -1,7 +1,7 @@
 package com.urlshortener.config;
 
 import com.urlshortener.exception.RateLimitExceededException;
-import com.urlshortener.util.SlidingWindowRateLimiter;
+import com.urlshortener.util.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @RequiredArgsConstructor
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-    private final SlidingWindowRateLimiter rateLimiter;
+    private final RateLimiter rateLimiter;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {

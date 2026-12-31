@@ -1,4 +1,4 @@
-name: CI - Build & Test
+name: CI - Build, Test, Scan & Docker
 
 on:
   push:
@@ -26,5 +26,48 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Run tests
+      - name: Run tests with JaCoCo coverage
         run: mvn test -B
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: target/surefire-reports/
+          retention-days: 7
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+          retention-days: 7
+
+      - name: SonarCloud analysis (runs when SONAR_TOKEN secret is set)
+        if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: mvn sonar:sonar -Dsonar.organization=toxic2006 -Dsonar.projectKey=TOXIC2006_Url_shortner -B
+
+  docker-build:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          git clone --depth 1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+          git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout FETCH_HEAD
+
+      - name: Build Docker image
+        run: docker build -t url-shortener:${{ github.sha }} .
+
+      # Switch --exit-code to 1 after upgrading transitive dependencies if you want CVEs to block merges
+      - name: Scan Docker image with Trivy (CVE report)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.0 image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
+            url-shortener:${{ github.sha }}
