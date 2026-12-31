@@ -47,3 +47,7 @@ substitutions:
   _REGION: us-central1
   _VM_IP: '10.128.0.2'
   _APP_BASE_URL: 'https://YOUR_CLOUD_RUN_URL'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
